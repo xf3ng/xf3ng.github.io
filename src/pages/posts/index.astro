@@ -1,0 +1,14 @@
+---
+import Base from '../../layouts/Base.astro';
+import Listing from '../../components/Listing.astro';
+import { getPosts } from '../../lib/posts';
+
+const posts = await getPosts();
+---
+<Base title="文章" description="全部文章，按时间倒序。">
+  <header class="page-head">
+    <h1>文章</h1>
+    <p>共 {posts.length} 篇，按时间倒序。</p>
+  </header>
+  <Listing posts={posts} />
+</Base>

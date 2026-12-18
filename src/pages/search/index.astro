@@ -1,0 +1,95 @@
+---
+import Base from '../../layouts/Base.astro';
+---
+<Base title="搜索" description="搜索全部文章。">
+  <header class="page-head">
+    <h1>搜索</h1>
+    <p>匹配标题、标签、摘要和正文。多个关键词用空格分开，需同时命中。</p>
+  </header>
+  <form class="search-box" role="search" onsubmit="return false">
+    <label for="q" class="skip">搜索关键词</label>
+    <input id="q" type="search" placeholder="例如：802.1X 证书" autocomplete="off" autofocus />
+  </form>
+  <p class="search-status" id="status" aria-live="polite"></p>
+  <section class="listing" aria-label="搜索结果" id="results-wrap" hidden>
+    <ol id="results"></ol>
+  </section>
+</Base>
+
+<script>
+  type Doc = { t: string; u: string; d: string; g: string[]; s: string; b: string };
+  const input = document.getElementById('q') as HTMLInputElement;
+  const status = document.getElementById('status')!;
+  const list = document.getElementById('results')!;
+  const wrap = document.getElementById('results-wrap')!;
+  let docs: Doc[] | null = null;
+
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+  const hl = (s: string, terms: string[]) => {
+    let out = esc(s);
+    for (const t of terms) {
+      const re = new RegExp(esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      out = out.replace(re, (m) => `<mark>${m}</mark>`);
+    }
+    return out;
+  };
+  const snippet = (body: string, term: string) => {
+    const i = body.toLowerCase().indexOf(term);
+    if (i < 0) return '';
+    const start = Math.max(0, i - 40);
+    return (start > 0 ? '…' : '') + body.slice(start, i + 80) + '…';
+  };
+
+  async function load() {
+    if (docs) return docs;
+    status.textContent = '正在加载索引…';
+    try {
+      docs = await (await fetch('/search.json')).json();
+    } catch {
+      status.textContent = '索引加载失败，请刷新页面重试。';
+      docs = [];
+    }
+    return docs!;
+  }
+
+  async function run() {
+    const q = input.value.trim().toLowerCase();
+    const url = new URL(location.href);
+    q ? url.searchParams.set('q', input.value.trim()) : url.searchParams.delete('q');
+    history.replaceState(null, '', url);
+    if (!q) { status.textContent = ''; wrap.hidden = true; list.innerHTML = ''; return; }
+
+    const all = await load();
+    const terms = q.split(/\s+/).filter(Boolean);
+    const scored = all
+      .map((d) => {
+        const hay = { t: d.t.toLowerCase(), g: d.g.join(' ').toLowerCase(), s: d.s.toLowerCase(), b: d.b.toLowerCase() };
+        let score = 0;
+        for (const term of terms) {
+          const s = (hay.t.includes(term) ? 10 : 0) + (hay.g.includes(term) ? 6 : 0) + (hay.s.includes(term) ? 3 : 0) + (hay.b.includes(term) ? 1 : 0);
+          if (!s) return null;
+          score += s;
+        }
+        return { d, score };
+      })
+      .filter(Boolean) as { d: Doc; score: number }[];
+    scored.sort((a, b) => b.score - a.score || b.d.d.localeCompare(a.d.d));
+
+    status.textContent = scored.length ? `找到 ${scored.length} 篇` : `没有匹配「${input.value.trim()}」的文章。试试更短的关键词，或去标签页浏览。`;
+    wrap.hidden = !scored.length;
+    list.innerHTML = scored.map(({ d }) => {
+      const snip = d.s || snippet(d.b, terms[0]);
+      return `<li class="row">
+        <time>${d.d}</time>
+        <a class="title" href="${d.u}">${hl(d.t, terms)}</a>
+        ${d.g.length ? `<span class="tags">${esc(d.g.slice(0, 3).map((t) => '#' + t).join(' '))}</span>` : ''}
+        ${snip ? `<p class="desc">${hl(snip, terms)}</p>` : ''}
+      </li>`;
+    }).join('');
+  }
+
+  let timer: number | undefined;
+  input.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 120); });
+  const initial = new URL(location.href).searchParams.get('q');
+  if (initial) { input.value = initial; run(); }
+</script>

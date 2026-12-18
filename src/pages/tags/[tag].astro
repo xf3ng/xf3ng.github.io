@@ -1,0 +1,21 @@
+---
+import Base from '../../layouts/Base.astro';
+import Listing from '../../components/Listing.astro';
+import { getPosts, tagCounts, tagSlug } from '../../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return tagCounts(posts).map(([tag]) => ({
+    params: { tag: decodeURIComponent(tagSlug(tag)) },
+    props: { tag, posts: posts.filter((p) => p.data.tags.includes(tag)) },
+  }));
+}
+const { tag, posts } = Astro.props;
+---
+<Base title={`#${tag}`} description={`标签「${tag}」下的文章。`}>
+  <header class="page-head">
+    <h1>#{tag}</h1>
+    <p>{posts.length} 篇文章。<a href="/tags/">查看全部标签</a></p>
+  </header>
+  <Listing posts={posts} />
+</Base>

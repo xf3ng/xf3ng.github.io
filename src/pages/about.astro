@@ -1,0 +1,26 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE, CERTS } from '../config';
+---
+<Base title="关于" description={`关于 ${SITE.author}`}>
+  <header class="page-head">
+    <h1>关于</h1>
+  </header>
+  <div class="about prose">
+    <!-- 这一段自我介绍改成你自己的话 -->
+    <p>我是 {SITE.author}，做 IT 基础架构和安全运营。日常和 Entra ID、Intune、802.1X、EDR 打交道，业余时间在自己的实验环境里折腾蓝队和红队的东西。</p>
+    <p>这里记录排障过程、实验笔记和读到的好东西。文章里的环境都已脱敏，主机名、IP、租户信息均为虚构。</p>
+
+    <h2 id="certs">证书</h2>
+    <ul class="certs">
+      {CERTS.map((c) => <li><b>{c.name}</b><span>{c.org}</span></li>)}
+    </ul>
+
+    <h2 id="contact">联系</h2>
+    <p>
+      {SITE.github && <>GitHub：<a href={SITE.github}>{SITE.github.replace('https://', '')}</a><br /></>}
+      {SITE.email && <>邮件：<a href={`mailto:${SITE.email}`}>{SITE.email}</a><br /></>}
+      订阅：<a href="/rss.xml">RSS</a>
+    </p>
+  </div>
+</Base>

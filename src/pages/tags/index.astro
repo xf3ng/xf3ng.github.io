@@ -1,0 +1,15 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getPosts, tagCounts, tagSlug } from '../../lib/posts';
+
+const tags = tagCounts(await getPosts());
+---
+<Base title="标签" description="按标签浏览文章。">
+  <header class="page-head">
+    <h1>标签</h1>
+    <p>{tags.length} 个标签，按文章数排序。</p>
+  </header>
+  <ul class="tag-list">
+    {tags.map(([t, n]) => <li><a href={`/tags/${tagSlug(t)}/`}>#{t}<sup>{n}</sup></a></li>)}
+  </ul>
+</Base>

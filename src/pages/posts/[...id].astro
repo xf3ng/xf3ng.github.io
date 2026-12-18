@@ -1,0 +1,117 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Comments from '../../components/Comments.astro';
+import { getPosts, fmtDate, readingMinutes, tagSlug } from '../../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post, i) => ({
+    params: { id: post.id },
+    props: { post, newer: posts[i - 1], older: posts[i + 1] },
+  }));
+}
+
+const { post, newer, older } = Astro.props;
+const { Content, headings } = await render(post);
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const minutes = readingMinutes(post.body);
+---
+<Base title={post.data.title} description={post.data.description} type="article">
+  <header class="post-head">
+    <h1>{post.data.title}</h1>
+    <div class="meta">
+      <time datetime={post.data.date.toISOString()}>{fmtDate(post.data.date)}</time>
+      {post.data.updated && <span>更新于 {fmtDate(post.data.updated)}</span>}
+      <span>约 {minutes} 分钟</span>
+      {post.data.tags.map((t) => <a href={`/tags/${tagSlug(t)}/`}>#{t}</a>)}
+    </div>
+  </header>
+
+  <div class="post-grid">
+    <div>
+      <article class="prose">
+        <Content />
+      </article>
+
+      {(newer || older) && (
+        <nav class="post-foot" aria-label="上一篇和下一篇">
+          <div>{older && <><span>上一篇</span><a href={`/posts/${older.id}/`}>{older.data.title}</a></>}</div>
+          <div class="next">{newer && <><span>下一篇</span><a href={`/posts/${newer.id}/`}>{newer.data.title}</a></>}</div>
+        </nav>
+      )}
+      <Comments />
+    </div>
+
+    {toc.length > 1 && (
+      <aside class="toc" aria-label="目录">
+        <p>目录</p>
+        <ol>
+          {toc.map((h) => <li class={`d${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>)}
+        </ol>
+      </aside>
+    )}
+  </div>
+</Base>
+
+<script>
+  // 代码块：加语言标签和复制按钮
+  document.querySelectorAll<HTMLPreElement>('.prose pre').forEach((pre) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'code';
+    const bar = document.createElement('div');
+    bar.className = 'code-bar';
+    const lang = document.createElement('span');
+    lang.textContent = pre.dataset.language && pre.dataset.language !== 'plaintext' ? pre.dataset.language : 'text';
+    const btn = document.createElement('button');
+    btn.className = 'copy';
+    btn.type = 'button';
+    btn.textContent = '复制';
+    btn.addEventListener('click', async () => {
+      const text = pre.querySelector('code')?.innerText ?? pre.innerText;
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = '已复制';
+      } catch {
+        btn.textContent = '复制失败，请手动选择';
+      }
+      setTimeout(() => (btn.textContent = '复制'), 1600);
+    });
+    bar.append(lang, btn);
+    pre.replaceWith(wrap);
+    wrap.append(bar, pre);
+  });
+
+  // 表格：窄屏横向滚动
+  document.querySelectorAll('.prose table').forEach((t) => {
+    const s = document.createElement('div');
+    s.className = 'table-scroll';
+    t.replaceWith(s);
+    s.append(t);
+  });
+
+  // 标题锚点
+  document.querySelectorAll<HTMLElement>('.prose h2[id], .prose h3[id]').forEach((h) => {
+    const a = document.createElement('a');
+    a.className = 'anchor';
+    a.href = `#${h.id}`;
+    a.textContent = '#';
+    a.setAttribute('aria-label', `链接到「${h.textContent}」`);
+    h.append(a);
+  });
+
+  // 目录高亮当前章节
+  const links = new Map<string, HTMLAnchorElement>();
+  document.querySelectorAll<HTMLAnchorElement>('.toc a').forEach((a) => links.set(decodeURIComponent(a.hash.slice(1)), a));
+  if (links.size) {
+    const obs = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) {
+          links.forEach((a) => a.classList.remove('active'));
+          links.get(e.target.id)?.classList.add('active');
+        }
+      }
+    }, { rootMargin: '0px 0px -75% 0px' });
+    links.forEach((_, id) => { const el = document.getElementById(id); if (el) obs.observe(el); });
+  }
+</script>

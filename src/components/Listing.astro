@@ -1,0 +1,40 @@
+---
+import { fmtDate, type Post } from '../lib/posts';
+
+interface Props { posts: Post[]; groupByYear?: boolean; more?: { href: string; label: string }; }
+const { posts, groupByYear = true, more } = Astro.props;
+
+type Item = { kind: 'year'; year: number } | { kind: 'post'; post: Post };
+const items: Item[] = [];
+let lastYear: number | undefined;
+for (const post of posts) {
+  const y = post.data.date.getFullYear();
+  if (groupByYear && y !== lastYear) { items.push({ kind: 'year', year: y }); lastYear = y; }
+  items.push({ kind: 'post', post });
+}
+---
+<section class="listing" aria-label="文章列表">
+  {posts.length === 0 ? (
+    <p class="empty">还没有文章。在 src/content/posts/ 里新建一个 .md 文件就会出现在这里。</p>
+  ) : (
+    <ol>
+      {items.map((it) =>
+        it.kind === 'year' ? (
+          <li class="year" aria-hidden="true">{it.year}</li>
+        ) : (
+          <li class="row">
+            <time datetime={it.post.data.date.toISOString()}>{fmtDate(it.post.data.date)}</time>
+            <a class="title" href={`/posts/${it.post.id}/`}>
+              {it.post.data.draft && '[草稿] '}{it.post.data.title}
+            </a>
+            {it.post.data.tags.length > 0 && (
+              <span class="tags">{it.post.data.tags.slice(0, 3).map((t) => `#${t}`).join(' ')}</span>
+            )}
+            {it.post.data.description && <p class="desc">{it.post.data.description}</p>}
+          </li>
+        )
+      )}
+    </ol>
+  )}
+  {more && <div class="listing-foot"><a href={more.href}>{more.label}</a></div>}
+</section>

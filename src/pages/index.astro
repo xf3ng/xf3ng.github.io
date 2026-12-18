@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import Listing from '../components/Listing.astro';
+import { SITE } from '../config';
+import { getPosts } from '../lib/posts';
+
+const posts = await getPosts();
+const shown = posts.slice(0, SITE.postsPerHomePage);
+const more = posts.length > shown.length ? { href: '/posts/', label: `全部 ${posts.length} 篇文章` } : undefined;
+---
+<Base>
+  <header class="hero">
+    <h1>{SITE.title}</h1>
+    <p>{SITE.description}</p>
+  </header>
+  <Listing posts={shown} more={more} />
+</Base>
